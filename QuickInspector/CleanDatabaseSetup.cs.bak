@@ -1,0 +1,92 @@
+using Microsoft.EntityFrameworkCore;
+using ListingMonitor.Infrastructure.Data;
+using ListingMonitor.Domain.Entities;
+using ListingMonitor.Domain.Enums;
+
+namespace ListingMonitor.Test;
+
+public class CleanDatabaseSetup
+{
+    public static async Task Main(string[] args)
+    {
+        Console.WriteLine("🧹 TEMİZ DATABASE KURULUMU");
+        Console.WriteLine("===========================");
+        
+        try
+        {
+            // Database setup
+            var dbPath = "/Users/atakanemre/GkCNTP/src/ListingMonitor.Infrastructure/listingmonitor.db";
+            var options = new DbContextOptionsBuilder<AppDbContext>()
+                .UseSqlite($"Data Source={dbPath}")
+                .Options;
+            var context = new AppDbContext(options);
+            
+            Console.WriteLine("🗑️ 1. ESKİ SİTELERİ TEMİZLE:");
+            
+            // Sadece Youthall'ı koru, diğerlerini sil
+            var allSites = await context.Sites.ToListAsync();
+            foreach (var site in allSites)
+            {
+                if (site.Name != "Youthall")
+                {
+                    Console.WriteLine($"   🗑️ Siliniyor: {site.Name}");
+                    context.Sites.Remove(site);
+                }
+                else
+                {
+                    Console.WriteLine($"   ✅ Korunuyor: {site.Name}");
+                }
+            }
+            
+            await context.SaveChangesAsync();
+            
+            Console.WriteLine("\n🎯 2. YOUTHALL SİTESİ KONTROLÜ:");
+            var youthallSite = await context.Sites.FirstOrDefaultAsync(s => s.Name == "Youthall");
+            
+            if (youthallSite == null)
+            {
+                Console.WriteLine("   ➕ Youthall sitesi ekleniyor...");
+                youthallSite = new Site
+                {
+                    Name = "Youthall",
+                    BaseUrl = "https://www.youthall.com/tr/talent-programs/",
+                    SiteType = SiteType.Manual,
+                    IsActive = true
+                };
+                context.Sites.Add(youthallSite);
+                await context.SaveChangesAsync();
+                Console.WriteLine("   ✅ Youthall eklendi");
+            }
+            else
+            {
+                Console.WriteLine($"   ✅ Youthall mevcut (ID: {youthallSite.Id})");
+            }
+            
+            Console.WriteLine("\n📊 3. DATABASE DURUMU:");
+            var totalSites = await context.Sites.CountAsync();
+            var totalListings = await context.Listings.CountAsync();
+            
+            Console.WriteLine($"   🗄️ Toplam site: {totalSites}");
+            Console.WriteLine($"   📄 Toplam ilan: {totalListings}");
+            
+            Console.WriteLine("\n🎉 TEMİZ DATABASE HAZIR!");
+            Console.WriteLine("   ✅ Sadece Youthall sitesi");
+            Console.WriteLine("   ✅ Company property'si hazır");
+            Console.WriteLine("   ✅ Email sistemi hazır");
+            Console.WriteLine("   ✅ Scheduler hazır");
+            
+            Console.WriteLine("\n📋 SONRAKİ ADIM:");
+            Console.WriteLine("   1. Youthall scraping testi");
+            Console.WriteLine("   2. İlk çalıştırma maili");
+            Console.WriteLine("   3. Scheduler başlatma");
+            
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"\n❌ Hata: {ex.Message}");
+        }
+        
+        Console.WriteLine("\n🏁 Kurulum tamamlandı! Çıkmak için Enter...");
+        Console.ReadLine();
+    }
+}

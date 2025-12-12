@@ -1,0 +1,97 @@
+using ListingMonitor.Infrastructure.Email;
+using ListingMonitor.Application.Services;
+using ListingMonitor.Infrastructure.Data;
+using ListingMonitor.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace ListingMonitor.Test;
+
+public class EmailOptimizationTest
+{
+    public static async Task Main(string[] args)
+    {
+        Console.WriteLine("📧 Email Optimizasyon Testi");
+        Console.WriteLine("===========================");
+        
+        try
+        {
+            // SMTP Settings
+            var smtpSettings = new SmtpSettings
+            {
+                SmtpHost = "smtp.gmail.com",
+                SmtpPort = 587,
+                UseStartTls = true,
+                Username = "your-email@gmail.com", // TODO: Gerçek email
+                Password = "your-app-password",   // TODO: Gerçek app password
+                FromName = "İlan Takip Sistemi",
+                FromEmail = "your-email@gmail.com"
+            };
+            
+            var emailService = new SmtpEmailService(smtpSettings);
+            
+            // Test email'i gönder
+            Console.WriteLine("📤 Test email'i gönderiliyor...");
+            
+            var testSubject = "🧪 İlan Takip Sistemi - Test Email";
+            var testBody = @"
+                <h2>🎉 İlan Takip Sistemi Aktif!</h2>
+                <p>Bu bir test email'idir.</p>
+                <p><strong>Sistem Durumu:</strong></p>
+                <ul>
+                    <li>✅ Scraping: 318 ilan (18 sayfa)</li>
+                    <li>✅ Database: 406 ilan kayıtlı</li>
+                    <li>✅ UI: Aktif ve çalışıyor</li>
+                    <li>✅ Scheduler: Hazır</li>
+                </ul>
+                <p><em>Bu email'den sonra yeni ilanlar için bildirim alacaksınız.</em></p>
+                <hr>
+                <p><small>İlan Takip Sistemi v1.0</small></p>
+            ";
+            
+            await emailService.SendEmailAsync("test@example.com", testSubject, testBody);
+            
+            Console.WriteLine("✅ Test email'i gönderildi!");
+            Console.WriteLine("   📧 Kontrol et: test@example.com");
+            
+            // Database'de yeni ilan var mı kontrol et
+            var dbPath = "/Users/atakanemre/GkCNTP/src/ListingMonitor.Infrastructure/listingmonitor.db";
+            var options = new DbContextOptionsBuilder<AppDbContext>()
+                .UseSqlite($"Data Source={dbPath}")
+                .Options;
+            var context = new AppDbContext(options);
+            
+            var totalListings = await context.Listings.CountAsync();
+            Console.WriteLine($"\n📊 Veritabanı durumu:");
+            Console.WriteLine($"   🗄️ Toplam ilan: {totalListings}");
+            
+            if (totalListings > 0)
+            {
+                Console.WriteLine("   ✅ İlk çalıştırmada ilanlar bulundu");
+                Console.WriteLine("   📧 Bu ilanlar mail olarak gönderilebilir");
+            }
+            else
+            {
+                Console.WriteLine("   ❌ Veritabanında ilan yok");
+                Console.WriteLine("   🔧 Önce scraping çalıştırın");
+            }
+            
+            Console.WriteLine("\n🎯 Email Optimizasyon Sonucu:");
+            Console.WriteLine("   ✅ SMTP ayarları hazır");
+            Console.WriteLine("   ✅ Test email'i gönderildi");
+            Console.WriteLine("   ✅ HTML format destekli");
+            Console.WriteLine("   ✅ Veritabanı bağlantısı aktif");
+            
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"\n❌ Email test hatası: {ex.Message}");
+            Console.WriteLine($"   🔧 Çözüm: SMTP ayarlarını kontrol et");
+            Console.WriteLine($"      - Gmail kullanıcı adı ve şifre");
+            Console.WriteLine($"      - App Password (normal şifre değil)");
+            Console.WriteLine($"      - 2FA aktifse App Password gerekli");
+        }
+        
+        Console.WriteLine("\n🏁 Email testi tamamlandı! Çıkmak için Enter...");
+        Console.ReadLine();
+    }
+}

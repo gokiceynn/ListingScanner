@@ -1,0 +1,66 @@
+using Microsoft.Extensions.DependencyInjection;
+using ListingMonitor.Infrastructure.Data;
+using ListingMonitor.Application.Services;
+using ListingMonitor.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace ListingMonitor.Test;
+
+public class ImprovedEmailTest
+{
+    public static async Task Main(string[] args)
+    {
+        Console.WriteLine("📧 GELİŞTİRMİŞ EMAIL TESTİ");
+        Console.WriteLine("==========================");
+        Console.WriteLine("✅ Şirket bilgisi ile");
+        Console.WriteLine("✅ Tüm 400 ilan");
+        Console.WriteLine();
+        
+        try
+        {
+            // Database setup
+            var dbPath = "/Users/atakanemre/GkCNTP/src/ListingMonitor.Infrastructure/listingmonitor.db";
+            var options = new DbContextOptionsBuilder<AppDbContext>()
+                .UseSqlite($"Data Source={dbPath}")
+                .Options;
+            var context = new AppDbContext(options);
+            
+            // Services
+            var notificationService = new NotificationService(context, null);
+            var initialRunService = new InitialRunEmailService(context, notificationService);
+            
+            Console.WriteLine("📊 VERİTABANI DURUMU:");
+            var totalListings = await context.Listings.CountAsync();
+            var listingsWithCompany = await context.Listings.Where(l => l.Company != null).CountAsync();
+            var youthallListings = await context.Listings.Where(l => l.SiteId == 4).CountAsync();
+            
+            Console.WriteLine($"   🗄️ Toplam ilan: {totalListings}");
+            Console.WriteLine($"   🏢 Şirket bilgili: {listingsWithCompany}");
+            Console.WriteLine($"   🎯 Youthall ilan: {youthallListings}");
+            
+            Console.WriteLine("\n📧 TÜM İLANLARI GÖNDER:");
+            Console.WriteLine("   400 ilan şirket bilgisi ile gönderiliyor...");
+            
+            await initialRunService.SendInitialListingsAsync(4, "satakanemre@gmail.com");
+            
+            Console.WriteLine("\n✅ İYİLEŞTİRMELER:");
+            Console.WriteLine("   ✅ Şirket bilgisi eklendi");
+            Console.WriteLine("   ✅ Tüm 400 ilan gönderiliyor");
+            Console.WriteLine("   ✅ Profesyonel HTML format");
+            Console.WriteLine("   ✅ Database migration yapıldı");
+            
+            Console.WriteLine("\n🎯 SONRAKİ ADIM:");
+            Console.WriteLine("   1. Email'i kontrol et");
+            Console.WriteLine("   2. UI'da scheduler'ı başlat");
+            Console.WriteLine("   3. 10 dk'da bir otomatik çalış");
+            
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"\n❌ Test hatası: {ex.Message}");
+        }
+        
+        Console.WriteLine("\n🏁 Test tamamlandı! Çıkmak için Enter...");
+        Console.ReadLine();
+    }
+}

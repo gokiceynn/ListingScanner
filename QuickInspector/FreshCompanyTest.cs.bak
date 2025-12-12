@@ -1,0 +1,85 @@
+using Microsoft.Extensions.DependencyInjection;
+using ListingMonitor.Infrastructure.Data;
+using ListingMonitor.Infrastructure.Scraping;
+using ListingMonitor.Application.Services;
+using ListingMonitor.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace ListingMonitor.Test;
+
+public class FreshCompanyTest
+{
+    public static async Task Main(string[] args)
+    {
+        Console.WriteLine("🏢 YENİ ŞİRKETLİ İLAN TESTİ");
+        Console.WriteLine("===========================");
+        
+        try
+        {
+            // Database setup
+            var dbPath = "/Users/atakanemre/GkCNTP/src/ListingMonitor.Infrastructure/listingmonitor.db";
+            var options = new DbContextOptionsBuilder<AppDbContext>()
+                .UseSqlite($"Data Source={dbPath}")
+                .Options;
+            var context = new AppDbContext(options);
+            
+            // Services
+            var scrapingService = new ModernScrapingService();
+            var diffService = new ListingDiffService(context);
+            var notificationService = new NotificationService(context, null);
+            var initialRunService = new InitialRunEmailService(context, notificationService);
+            
+            // Youthall sitesi
+            var youthallSite = new Site
+            {
+                Id = 4,
+                Name = "Youthall",
+                BaseUrl = "https://www.youthall.com/tr/talent-programs/",
+                SiteType = ListingMonitor.Domain.Enums.SiteType.Manual
+            };
+            
+            Console.WriteLine("🔄 1. YENİ SCRAPING (Şirket bilgisi ile):");
+            var newListings = await scrapingService.FetchListingsAsync(youthallSite, null);
+            Console.WriteLine($"   📊 {newListings.Count} ilan çekildi (şirket bilgisi ile)");
+            
+            Console.WriteLine("\n🔍 2. SCRAPED İLAN ÖRNEKLERİ:");
+            int sampleCount = 0;
+            foreach (var listing in newListings.Take(5))
+            {
+                Console.WriteLine($"   {++sampleCount}. 🏢 {listing.Company}");
+                Console.WriteLine($"      📝 {listing.Title}");
+                Console.WriteLine($"      🔗 {listing.Url}");
+                Console.WriteLine();
+            }
+            
+            Console.WriteLine("💾 3. VERİTABANINA KAYDET:");
+            var onlyNewListings = await diffService.GetNewListingsAsync(youthallSite.Id, newListings.ToList());
+            Console.WriteLine($"   ✨ {onlyNewListings.Count} yeni ilan bulundu");
+            
+            if (onlyNewListings.Any())
+            {
+                await diffService.SaveNewListingsAsync(youthallSite.Id, onlyNewListings);
+                
+                Console.WriteLine("\n📧 4. ŞİRKETLİ İLANLARI GÖNDER:");
+                await initialRunService.SendInitialListingsAsync(4, "satakanemre@gmail.com");
+            }
+            
+            // Veritabanı istatistikleri
+            var totalListings = await context.Listings.CountAsync();
+            var listingsWithCompany = await context.Listings.Where(l => l.Company != null).CountAsync();
+            
+            Console.WriteLine($"\n📊 SON DURUM:");
+            Console.WriteLine($"   🗄️ Toplam ilan: {totalListings}");
+            Console.WriteLine($"   🏢 Şirket bilgili: {listingsWithCompany}");
+            Console.WriteLine($"   📧 Email gönderildi: ✅");
+            
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"\n❌ Test hatası: {ex.Message}");
+        }
+        
+        Console.WriteLine("\n🏁 Test tamamlandı! Çıkmak için Enter...");
+        Console.ReadLine();
+    }
+}

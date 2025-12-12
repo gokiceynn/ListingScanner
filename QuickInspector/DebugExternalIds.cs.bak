@@ -1,0 +1,47 @@
+using Microsoft.EntityFrameworkCore;
+using ListingMonitor.Infrastructure.Data;
+using ListingMonitor.Domain.Entities;
+
+namespace ListingMonitor.Test;
+
+public class DebugExternalIds
+{
+    public static async Task Main(string[] args)
+    {
+        Console.WriteLine("🔍 EXTERNAL ID DEBUG");
+        Console.WriteLine("====================");
+        
+        try
+        {
+            var dbPath = "/Users/atakanemre/GkCNTP/src/ListingMonitor.Infrastructure/listingmonitor.db";
+            var options = new DbContextOptionsBuilder<AppDbContext>()
+                .UseSqlite($"Data Source={dbPath}")
+                .Options;
+            var context = new AppDbContext(options);
+            
+            Console.WriteLine("📋 MEVCUT İLANLARIN EXTERNAL ID'LERİ:");
+            var listings = await context.Listings
+                .Where(l => l.SiteId == 1)
+                .Select(l => new { l.Title, l.ExternalId })
+                .Take(10)
+                .ToListAsync();
+            
+            foreach (var listing in listings)
+            {
+                Console.WriteLine($"   📄 {listing.Title}");
+                Console.WriteLine($"   🆔 ID: {listing.ExternalId}");
+                Console.WriteLine();
+            }
+            
+            Console.WriteLine($"🗄️ Toplam ilan sayısı: {await context.Listings.Where(l => l.SiteId == 1).CountAsync()}");
+            
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"\n❌ Hata: {ex.Message}");
+        }
+        
+        Console.WriteLine("\n🏁 Kontrol tamamlandı! Çıkmak için Enter...");
+        Console.ReadLine();
+    }
+}

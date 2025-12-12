@@ -1,0 +1,91 @@
+using Microsoft.Extensions.DependencyInjection;
+using ListingMonitor.Infrastructure.Data;
+using ListingMonitor.Infrastructure.Scraping;
+using ListingMonitor.Application.Services;
+using ListingMonitor.Domain.Entities;
+using ListingMonitor.Domain.Enums;
+using Microsoft.EntityFrameworkCore;
+
+namespace ListingMonitor.Test;
+
+public class DiffServiceTest
+{
+    public static async Task Main(string[] args)
+    {
+        Console.WriteLine("🔍 DIFF SERVICE TESTİ");
+        Console.WriteLine("======================");
+        Console.WriteLine("✅ Duplicate prevention testi");
+        Console.WriteLine();
+        
+        try
+        {
+            // Database setup
+            var dbPath = "/Users/atakanemre/GkCNTP/src/ListingMonitor.Infrastructure/listingmonitor.db";
+            var options = new DbContextOptionsBuilder<AppDbContext>()
+                .UseSqlite($"Data Source={dbPath}")
+                .Options;
+            var context = new AppDbContext(options);
+            
+            // Services
+            var scrapingService = new ModernScrapingService();
+            var diffService = new ListingDiffService(context);
+            
+            // Youthall sitesi
+            var youthallSite = new Site
+            {
+                Id = 1,
+                Name = "Youthall",
+                BaseUrl = "https://www.youthall.com/tr/talent-programs/",
+                SiteType = SiteType.Manual
+            };
+            
+            Console.WriteLine("🔄 1. İLK SCRAPING:");
+            var firstListings = await scrapingService.FetchListingsAsync(youthallSite, null);
+            Console.WriteLine($"   📊 {firstListings.Count} ilan çekildi");
+            
+            var firstNewListings = await diffService.GetNewListingsAsync(youthallSite.Id, firstListings.ToList());
+            Console.WriteLine($"   ✨ {firstNewListings.Count} yeni ilan bulundu");
+            
+            if (firstNewListings.Any())
+            {
+                await diffService.SaveNewListingsAsync(youthallSite.Id, firstNewListings);
+                Console.WriteLine("   💾 İlk ilanlar kaydedildi");
+            }
+            
+            // Database kontrol
+            var totalAfterFirst = await context.Listings.CountAsync();
+            Console.WriteLine($"   🗄️ Toplam ilan: {totalAfterFirst}");
+            
+            Console.WriteLine("\n🔄 2. İKİNCİ SCRAPING (Aynı veriler):");
+            var secondListings = await scrapingService.FetchListingsAsync(youthallSite, null);
+            Console.WriteLine($"   📊 {secondListings.Count} ilan çekildi");
+            
+            var secondNewListings = await diffService.GetNewListingsAsync(youthallSite.Id, secondListings.ToList());
+            Console.WriteLine($"   ✨ {secondNewListings.Count} yeni ilan bulundu");
+            
+            // Database kontrol
+            var totalAfterSecond = await context.Listings.CountAsync();
+            Console.WriteLine($"   🗄️ Toplam ilan: {totalAfterSecond}");
+            
+            Console.WriteLine("\n🎯 SONUÇ:");
+            if (totalAfterFirst == totalAfterSecond)
+            {
+                Console.WriteLine("   ✅ DUPLICATE PREVENTION ÇALIŞIYOR!");
+                Console.WriteLine("   ✅ Hiç duplicate ilan eklenmedi");
+            }
+            else
+            {
+                Console.WriteLine("   ❌ DUPLICATE PREVENTION ÇALIŞMIYOR!");
+                Console.WriteLine($"   ❌ {totalAfterSecond - totalAfterFirst} duplicate ilan eklendi");
+            }
+            
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"\n❌ Test hatası: {ex.Message}");
+        }
+        
+        Console.WriteLine("\n🏁 Test tamamlandı! Çıkmak için Enter...");
+        Console.ReadLine();
+    }
+}

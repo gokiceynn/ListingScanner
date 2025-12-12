@@ -1,0 +1,89 @@
+using Microsoft.EntityFrameworkCore;
+using ListingMonitor.Infrastructure.Data;
+using ListingMonitor.Domain.Entities;
+
+namespace ListingMonitor.Test;
+
+public class CheckLogs
+{
+    public static async Task Main(string[] args)
+    {
+        Console.WriteLine("📋 LOG KONTROLÜ");
+        Console.WriteLine("================");
+        
+        try
+        {
+            // Database setup
+            var dbPath = "/Users/atakanemre/GkCNTP/src/ListingMonitor.Infrastructure/listingmonitor.db";
+            var options = new DbContextOptionsBuilder<AppDbContext>()
+                .UseSqlite($"Data Source={dbPath}")
+                .Options;
+            var context = new AppDbContext(options);
+            
+            Console.WriteLine("🗄️ DATABASE DURUMU:");
+            var totalSites = await context.Sites.CountAsync();
+            var totalListings = await context.Listings.CountAsync();
+            var totalLogs = await context.NotificationLogs.CountAsync();
+            
+            Console.WriteLine($"   📊 Sites: {totalSites}");
+            Console.WriteLine($"   📄 Listings: {totalListings}");
+            Console.WriteLine($"   📋 NotificationLogs: {totalLogs}");
+            
+            Console.WriteLine("\n📧 EMAIL LOGS:");
+            var emailLogs = await context.NotificationLogs
+                .OrderByDescending(l => l.SentAt)
+                .Take(10)
+                .ToListAsync();
+            
+            if (emailLogs.Any())
+            {
+                foreach (var log in emailLogs)
+                {
+                    Console.WriteLine($"   🕐 {log.SentAt:dd.MM HH:mm}");
+                    Console.WriteLine($"   📧 To: {log.ToEmail}");
+                    Console.WriteLine($"   ✅ Status: {log.Status}");
+                    Console.WriteLine($"   💬 Error: {log.ErrorMessage}");
+                    Console.WriteLine();
+                }
+            }
+            else
+            {
+                Console.WriteLine("   ❌ Hiç email logu bulunamadı");
+            }
+            
+            Console.WriteLine("🔍 SİTELER:");
+            var sites = await context.Sites.ToListAsync();
+            if (sites.Any())
+            {
+                foreach (var site in sites)
+                {
+                    Console.WriteLine($"   🌐 {site.Name} - {site.BaseUrl}");
+                }
+            }
+            else
+            {
+                Console.WriteLine("   ❌ Hiç site bulunamadı");
+                Console.WriteLine("   ➕ Youthall sitesi ekleniyor...");
+                
+                var youthall = new Site
+                {
+                    Name = "Youthall",
+                    BaseUrl = "https://www.youthall.com/tr/talent-programs/",
+                    SiteType = ListingMonitor.Domain.Enums.SiteType.Manual,
+                    IsActive = true
+                };
+                context.Sites.Add(youthall);
+                await context.SaveChangesAsync();
+                Console.WriteLine("   ✅ Youthall eklendi");
+            }
+            
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"\n❌ Hata: {ex.Message}");
+        }
+        
+        Console.WriteLine("\n🏁 Kontrol tamamlandı! Çıkmak için Enter...");
+        Console.ReadLine();
+    }
+}

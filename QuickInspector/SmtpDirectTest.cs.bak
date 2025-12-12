@@ -1,0 +1,105 @@
+using ListingMonitor.Infrastructure.Email;
+using Microsoft.EntityFrameworkCore;
+using ListingMonitor.Infrastructure.Data;
+
+namespace ListingMonitor.Test;
+
+public class SmtpDirectTest
+{
+    public static async Task Main(string[] args)
+    {
+        Console.WriteLine("📧 SMTP Direct Test - UI Bağımsız");
+        Console.WriteLine("=================================");
+        
+        try
+        {
+            // Kullanıcıdan bilgileri al
+            Console.WriteLine("📋 Gmail Bilgileri:");
+            Console.Write("Email adresiniz: ");
+            var email = Console.ReadLine()?.Trim();
+            
+            Console.Write("App Password (16 haneli): ");
+            var password = Console.ReadLine()?.Trim();
+            
+            if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
+            {
+                Console.WriteLine("❌ Email ve app password gerekli!");
+                return;
+            }
+            
+            // SMTP Settings
+            var settings = new SmtpSettings
+            {
+                SmtpHost = "smtp.gmail.com",
+                SmtpPort = 587,
+                UseStartTls = true,
+                Username = email,
+                Password = password,
+                FromName = "İlan Takip Sistemi",
+                FromEmail = email
+            };
+            
+            Console.WriteLine("\n📤 Test maili gönderiliyor...");
+            
+            var emailService = new SmtpEmailService(settings);
+            
+            var subject = $"🧪 SMTP Direct Test - {DateTime.Now:HH:mm:ss}";
+            var body = $@"
+                <h2>✅ SMTP BAŞARILI!</h2>
+                <p>Bu UI'dan bağımsız test email'idir.</p>
+                <table>
+                    <tr><td>Email:</td><td>{email}</td></tr>
+                    <tr><td>Host:</td><td>{settings.SmtpHost}</td></tr>
+                    <tr><td>Port:</td><td>{settings.SmtpPort}</td></tr>
+                    <tr><td>Tarih:</td><td>{DateTime.Now:dd.MM.yyyy HH:mm}</td></tr>
+                </table>
+                <hr>
+                <p><strong>Eğer bu email'i alıyorsanız, SMTP ayarları doğru demektir!</strong></p>
+                <p>Artık UI'da test maili de çalışacaktır.</p>
+            ";
+            
+            await emailService.SendEmailAsync(email, subject, body);
+            
+            Console.WriteLine("✅ Email GÖNDERİLDİ!");
+            Console.WriteLine($"   📧 Kontrol et: {email}");
+            
+            // Database'e log kaydet
+            var dbPath = "/Users/atakanemre/GkCNTP/src/ListingMonitor.Infrastructure/listingmonitor.db";
+            var options = new DbContextOptionsBuilder<AppDbContext>()
+                .UseSqlite($"Data Source={dbPath}")
+                .Options;
+            var context = new AppDbContext(options);
+            
+            context.NotificationLogs.Add(new()
+            {
+                ToEmail = email,
+                Status = ListingMonitor.Domain.Enums.NotificationStatus.Success,
+                ErrorMessage = "Direct SMTP Test",
+                SentAt = DateTime.UtcNow
+            });
+            await context.SaveChangesAsync();
+            
+            Console.WriteLine("✅ Database'e log kaydedildi");
+            
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"\n❌ SMTP HATASI: {ex.Message}");
+            
+            if (ex.Message.Contains("BadCredentials") || ex.Message.Contains("Username and Password not accepted"))
+            {
+                Console.WriteLine("\n🔧 ÇÖZÜM:");
+                Console.WriteLine("1. Google Account → Security → 2FA aktif et");
+                Console.WriteLine("2. App Password oluştur:");
+                Console.WriteLine("   - Google Account → Security → App Passwords");
+                Console.WriteLine("   - App: Other (Custom name)");
+                Console.WriteLine("   - Name: İlan Takip Sistemi");
+                Console.WriteLine("   - Generate: 16 haneli şifre al");
+                Console.WriteLine("3. Bu 16 haneli şifreyi kullan (normal şifre değil!)");
+            }
+        }
+        
+        Console.WriteLine("\n🏁 Test tamamlandı! Çıkmak için Enter...");
+        Console.ReadLine();
+    }
+}
